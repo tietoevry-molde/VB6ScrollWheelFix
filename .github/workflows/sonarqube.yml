@@ -1,0 +1,47 @@
+name: SonarQube C++ Scan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonar_scan:
+    name: SonarQube scan
+    runs-on: [self-hosted, Windows, X64, AGENTPRSSONAR]
+    timeout-minutes: 10
+
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+
+    
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      
+      - name: Cache sonar-scanner CLI
+        id: cache-sonar-scanner
+        uses: actions/cache@v4
+        with:
+          path: C:\sonar-scanner
+          key: sonar-scanner-7.1.0.4889-windows-x64
+
+      - name: Install sonar-scanner CLI
+        if: steps.cache-sonar-scanner.outputs.cache-hit != 'true'
+        shell: powershell
+        run: |
+          $version = "7.1.0.4889"
+          $zip = "$env:RUNNER_TEMP\sonar-scanner.zip"
+          Invoke-WebRequest -Uri "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-$version-windows-x64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "C:\sonar-scanner" -Force
+      - name: Add sonar-scanner to PATH
+        shell: powershell
+        run: |
+          $scannerBin = (Get-ChildItem "C:\sonar-scanner" -Filter "sonar-scanner-*" -Directory | Select-Object -First 1).FullName + "\bin"
+          echo "$scannerBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      
