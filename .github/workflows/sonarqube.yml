@@ -40,4 +40,27 @@ jobs:
           $scannerBin = (Get-ChildItem "C:\sonar-scanner" -Filter "sonar-scanner-*" -Directory | Select-Object -First 1).FullName + "\bin"
           echo "$scannerBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
+      - name: SonarQube scan
+        shell: cmd
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_GLOBAL_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        run: |
+          echo SONAR_HOST_URL value: [%SONAR_HOST_URL%]
+          if "%SONAR_HOST_URL%"=="" (
+            echo ERROR: SONAR_HOST_URL is empty. Check 'SONAR_HOST_URL'in variables.
+            exit /b 1
+          )
+          if "%SONAR_HOST_URL:~-1%"=="/" set "SONAR_HOST_URL=%SONAR_HOST_URL:~0,-1%"
+          call sonar-scanner -X ^
+            -Dsonar.projectKey=tietoevry-molde_VB6ScrollWheelFix_38577d54-7417-49bf-8155-2b9fca67f32f ^
+            -Dsonar.projectName=VB6ScrollWheelFix ^
+          if errorlevel 1 exit /b 1
+          echo SONAR_DASHBOARD_URL=%SONAR_HOST_URL%/dashboard?id=prs-web>> "%GITHUB_ENV%"
+      - name: SonarQube analysis summary
+        shell: powershell
+        run: |
+          "## SonarQube analysis" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          "[Open dashboard]($env:SONAR_DASHBOARD_URL)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
       
