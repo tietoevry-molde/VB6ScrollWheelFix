@@ -54,7 +54,7 @@ jobs:
           if "%SONAR_HOST_URL:~-1%"=="/" set "SONAR_HOST_URL=%SONAR_HOST_URL:~0,-1%"
           call sonar-scanner -X ^
             -Dsonar.projectKey=tietoevry-molde_VB6ScrollWheelFix_38577d54-7417-49bf-8155-2b9fca67f32f ^
-            -Dsonar.projectName=VB6ScrollWheelFix ^
+            -Dsonar.projectName=VB6ScrollWheelFix
           if errorlevel 1 exit /b 1
           echo SONAR_DASHBOARD_URL=%SONAR_HOST_URL%/dashboard?id=prs-web>> "%GITHUB_ENV%"
       - name: SonarQube analysis summary
