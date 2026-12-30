@@ -58,6 +58,12 @@ jobs:
           if (-not $exe) { throw "build-wrapper-win-x86-64.exe not found in downloaded archive." }
           echo "$($exe.DirectoryName)" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
+      - name: Check MSBuild Path
+        shell: cmd
+        run: |
+          echo Checking MSBuild installation path...
+          where msbuild
+
       - name: Build with Build Wrapper
         shell: cmd
         run: |
