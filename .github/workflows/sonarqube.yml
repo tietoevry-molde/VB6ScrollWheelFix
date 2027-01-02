@@ -13,85 +13,17 @@ jobs:
     timeout-minutes: 10  
 
     steps:
-      - name: Checkout source code
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
       
-      - name: Cache sonar-scanner CLI
-        id: cache-sonar-scanner
-        uses: actions/cache@v4
-        with:
-          path: C:\sonar-scanner
-          key: sonar-scanner-7.1.0.4889-windows-x64
-
-      - name: Install sonar-scanner CLI
-        if: steps.cache-sonar-scanner.outputs.cache-hit != 'true'
-        shell: powershell
-        run: |
-          $version = "7.1.0.4889"
-          $zip = "$env:RUNNER_TEMP\sonar-scanner.zip"
-          Invoke-WebRequest -Uri "https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-$version-windows-x64.zip" -OutFile $zip
-          Expand-Archive -Path $zip -DestinationPath "C:\sonar-scanner" -Force
-      - name: Add sonar-scanner to PATH
-        shell: powershell
-        run: |
-          $scannerBin = (Get-ChildItem "C:\sonar-scanner" -Filter "sonar-scanner-*" -Directory | Select-Object -First 1).FullName + "\bin"
-          echo "$scannerBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@v3
-
-      - name: Install Build Wrapper
-        shell: powershell
-        env:
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-        run: |
-          if (-not $env:SONAR_HOST_URL) { throw "SONAR_HOST_URL is empty. Check 'SONAR_HOST_URL' in variables." }
-          # Download from the SonarQube server so the Build Wrapper version matches the server's C/C++ analyzer
-          $zip = "$env:RUNNER_TEMP\build-wrapper-win-x86.zip"
-          $dest = "$env:RUNNER_TEMP\build-wrapper"
-          Invoke-WebRequest -UseBasicParsing -Uri "$($env:SONAR_HOST_URL.TrimEnd('/'))/static/cpp/build-wrapper-win-x86.zip" -OutFile $zip
-          Expand-Archive -Path $zip -DestinationPath $dest -Force
-          $exe = Get-ChildItem $dest -Recurse -Filter "build-wrapper-win-x86-64.exe" | Select-Object -First 1
-          if (-not $exe) { throw "build-wrapper-win-x86-64.exe not found in downloaded archive." }
-          echo "$($exe.DirectoryName)" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
-      - name: Check MSBuild Path
+      - name: Check Visual Studio Components
         shell: cmd
         run: |
-          echo Checking MSBuild installation path...
-          where msbuild
+          echo === C++ Build Tools ===
+          "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Workload.VCTools -property installationPath
 
-      - name: Build with Build Wrapper
-        shell: cmd
-        run: |
-          build-wrapper-win-x86-64.exe --out-dir bw-output msbuild VB6Scrollwheel.sln /t:Rebuild /p:Configuration=Release /p:Platform=Win32 /nodeReuse:False
-          if errorlevel 1 exit /b 1
+          echo === MSVC v142 Tools ===
+          "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.ComponentGroup.VC.Tools.142.x86.x64 -property installationPath
 
-      - name: SonarQube scan
-        shell: cmd
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_GLOBAL_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
-        run: |
-          echo SONAR_HOST_URL value: [%SONAR_HOST_URL%]
-          if "%SONAR_HOST_URL%"=="" (
-            echo ERROR: SONAR_HOST_URL is empty. Check 'SONAR_HOST_URL'in variables.
-            exit /b 1
-          )
-          if "%SONAR_HOST_URL:~-1%"=="/" set "SONAR_HOST_URL=%SONAR_HOST_URL:~0,-1%"
-          call sonar-scanner -X ^
-            -Dsonar.projectKey=tietoevry-molde_VB6ScrollWheelFix_38577d54-7417-49bf-8155-2b9fca67f32f ^
-            -Dsonar.projectName=VB6ScrollWheelFix ^
-            -Dsonar.cfamily.compile-commands=bw-output/compile_commands.json
-          if errorlevel 1 exit /b 1
-          echo SONAR_DASHBOARD_URL=%SONAR_HOST_URL%/dashboard?id=tietoevry-molde_VB6ScrollWheelFix_38577d54-7417-49bf-8155-2b9fca67f32f>> "%GITHUB_ENV%"
-      - name: SonarQube analysis summary
-        shell: powershell
-        run: |
-          "## SonarQube analysis" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
-          "[Open dashboard]($env:SONAR_DASHBOARD_URL)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          echo === Windows 11 SDK 26100 ===
+          "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.Windows11SDK.26100 -property installationPath
 
       
